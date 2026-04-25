@@ -1,6 +1,8 @@
-use std::time::Duration;
+mod format;
 
+use std::time::Duration;
 use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
+use format::number;
 
 struct S {
     b: bool,
@@ -45,6 +47,18 @@ fn sum_d(data: &[S]) -> u128 {
     data.iter().filter(|&o| o.b).map(|o| o.x).sum()
 }
 
+fn instant<const WARMUP: usize, const RUN: usize>(
+    mut work: impl FnMut(usize)
+) -> Duration {
+    (0..WARMUP).for_each(&mut work);
+
+    let start = std::time::Instant::now();
+    (0..RUN).for_each(work);
+    let duration = start.elapsed();
+    
+    duration / RUN as u32
+}
+
 #[inline(always)]
 fn clojure(
     functor: fn(&[S]) -> u128, 
@@ -53,17 +67,11 @@ fn clojure(
     let _ = std::hint::black_box(functor(buffer));
 }
 
-fn benchmark<const WARMUP: usize>(
+fn benchmark<const WARMUP: usize, const RUN: usize>(
     functor: fn(&[S]) -> u128,
     buffer: &[S],
 ) -> Duration {
-    (0..WARMUP).for_each(|_| clojure(functor, buffer));
-
-    let start = std::time::Instant::now();
-    clojure(functor, buffer);
-    let duration = start.elapsed();
-
-    duration
+    instant::<WARMUP, RUN>(|_| clojure(functor, buffer))
 }
 
 fn init_buf<const QUANTITY: usize>(
@@ -76,7 +84,8 @@ fn init_buf<const QUANTITY: usize>(
 }
 
 const QUANTITY: usize = 100_000_000;
-const WARMUP: usize = 10;
+const WARMUP: usize = 5;
+const RUN: usize = 5;
 
 type Functor = fn(&[S]) -> u128;
 type Record = (Functor, &'static str, u128);
@@ -95,7 +104,7 @@ fn main() {
     );
 
     records.iter_mut().for_each(|(function, _, nanos)| {
-        *nanos = benchmark::<WARMUP>(*function, &buffer).as_nanos();
+        *nanos = benchmark::<WARMUP, RUN>(*function, &buffer).as_nanos();
     });
 
     records.sort_by(
@@ -112,6 +121,6 @@ fn main() {
     );
 
     output(
-        |(_, _, time)| print!("{}ns > ", time), "0ns"
+        |(_, _, time)| print!("{} ns > ", number(time, ",")), "0 ns"
     );
 }
