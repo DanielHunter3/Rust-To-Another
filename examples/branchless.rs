@@ -1,8 +1,6 @@
-mod format;
-
 use std::time::Duration;
 use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
-use format::number;
+use harmful::format::number;
 
 struct S {
     b: bool,
