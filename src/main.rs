@@ -47,18 +47,6 @@ fn sum_d(data: &[S]) -> u128 {
     data.iter().filter(|&o| o.b).map(|o| o.x).sum()
 }
 
-fn instant<const WARMUP: usize, const RUN: usize>(
-    mut work: impl FnMut(usize)
-) -> Duration {
-    (0..WARMUP).for_each(&mut work);
-
-    let start = std::time::Instant::now();
-    (0..RUN).for_each(work);
-    let duration = start.elapsed();
-    
-    duration / RUN as u32
-}
-
 #[inline(always)]
 fn clojure(
     functor: fn(&[S]) -> u128, 
@@ -71,7 +59,13 @@ fn benchmark<const WARMUP: usize, const RUN: usize>(
     functor: fn(&[S]) -> u128,
     buffer: &[S],
 ) -> Duration {
-    instant::<WARMUP, RUN>(|_| clojure(functor, buffer))
+    for _ in 0..WARMUP { clojure(functor, buffer); }
+
+    let start = std::time::Instant::now();
+    for _ in 0..RUN { clojure(functor, buffer); }
+    let duration = start.elapsed();
+    
+    duration / RUN as u32
 }
 
 fn init_buf<const QUANTITY: usize>(
@@ -88,27 +82,26 @@ const WARMUP: usize = 5;
 const RUN: usize = 5;
 
 type Functor = fn(&[S]) -> u128;
-type Record = (Functor, &'static str, u128);
+type Record = (&'static str, Duration);
 
 fn main() {
-    let mut records: Vec<Record> = vec![
-        (sum_a, "sum_a", 0),
-        (sum_b, "sum_b", 0),
-        (sum_c, "sum_c", 0),
-        (sum_d, "sum_d", 0),
-    ];
-
     let buffer = init_buf::<QUANTITY>(
         || rand::random_bool(0.5), 
-        |number| number*2
+        |number| number * 2
     );
 
-    records.iter_mut().for_each(|(function, _, nanos)| {
-        *nanos = benchmark::<WARMUP, RUN>(*function, &buffer).as_nanos();
-    });
+    let mut records: Vec<Record> = vec![
+        (sum_a as Functor, "sum_a"),
+        (sum_b as Functor, "sum_b"),
+        (sum_c as Functor, "sum_c"),
+        (sum_d as Functor, "sum_d"),
+    ].into_iter().map(|(functor, name)| {
+        let time = benchmark::<WARMUP, RUN>(functor, &buffer);
+        (name, time)
+    }).collect();
 
     records.sort_by(
-        |(_, _, a), (_, _, b)| b.cmp(&a)
+        |(_, a), (_, b)| b.cmp(&a)
     );
 
     let output = |lambda: fn(Record), optional: &'static str| {
@@ -116,11 +109,6 @@ fn main() {
         println!("{}", optional)
     };
 
-    output(
-        |(_, name, _)| print!("{} > ", name), "0"
-    );
-
-    output(
-        |(_, _, time)| print!("{} ns > ", number(time, ",")), "0 ns"
-    );
+    output(|(name, _)| print!("{} > ", name), "0");
+    output(|(_, time)| print!("{} ns > ", number(time.as_nanos(), ",")), "0 ns");
 }
