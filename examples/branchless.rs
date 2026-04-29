@@ -59,7 +59,7 @@ fn sum_e(data: &[Bar]) -> UInteger {
 }
 
 #[inline(always)]
-fn clojure(
+fn execute(
     functor: fn(&[Bar]) -> UInteger, 
     buffer: &[Bar]
 ) {
@@ -70,10 +70,10 @@ fn benchmark<const WARMUP: usize, const RUN: usize>(
     functor: fn(&[Bar]) -> UInteger,
     buffer: &[Bar],
 ) -> Duration {
-    for _ in 0..WARMUP { clojure(functor, buffer); }
+    for _ in 0..WARMUP { execute(functor, buffer); }
 
     let start = std::time::Instant::now();
-    for _ in 0..RUN { clojure(functor, buffer); }
+    for _ in 0..RUN { execute(functor, buffer); }
     let duration = start.elapsed();
     
     duration / RUN as u32
