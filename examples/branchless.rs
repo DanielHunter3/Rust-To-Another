@@ -47,6 +47,17 @@ fn sum_d(data: &[Bar]) -> UInteger {
     data.iter().filter(|&o| o.b).map(|o| o.x).sum()
 }
 
+#[inline]
+fn sum_e(data: &[Bar]) -> UInteger {
+    let mut sum = 0;
+
+    for it in data {
+        sum = if it.b { sum + it.x } else { sum }
+    }
+
+    sum
+}
+
 #[inline(always)]
 fn clojure(
     functor: fn(&[Bar]) -> UInteger, 
@@ -95,6 +106,7 @@ fn main() {
         (sum_b as Functor, "sum_b"),
         (sum_c as Functor, "sum_c"),
         (sum_d as Functor, "sum_d"),
+        (sum_e as Functor, "sum_e"),
     ].into_iter().map(|(functor, name)| {
         let time = benchmark::<WARMUP, RUN>(functor, &buffer);
         (name, time)
